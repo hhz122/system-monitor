@@ -135,12 +135,12 @@ class SettingsWindow:
 
         self.win = tk.Toplevel(parent)
         self.win.title("显示设置 — System Monitor")
+
         self.win.geometry("480x640")
         self.win.resizable(False, False)
         self.win.configure(bg="#1e1e2e")
         self.win.attributes("-topmost", True)
-        self.win.grab_set()
-        self.win.protocol("WM_DELETE_WINDOW", self.win.destroy)
+        self.win.protocol("WM_DELETE_WINDOW", self._on_close)
         try:
             self.win.iconbitmap(ICON_PATH)
         except Exception:
@@ -227,13 +227,13 @@ class SettingsWindow:
         tf.pack(fill=tk.X, pady=2)
         self._show_cpu_name = tk.BooleanVar(
             value=self.config.get("show_cpu_name", True))
-        tk.Checkbutton(tf, text="显示 CPU 型号", variable=self._show_cpu_name,
+        tk.Checkbutton(tf, text="显示 CPU 型号/核心", variable=self._show_cpu_name,
                        bg=B, fg=F, selectcolor=B,
                        activebackground=B, activeforeground=F,
                        font=("Microsoft YaHei UI", 9)).pack(side=tk.LEFT, padx=(0, 16))
         self._show_gpu_name = tk.BooleanVar(
             value=self.config.get("show_gpu_name", True))
-        tk.Checkbutton(tf, text="显示 GPU 型号", variable=self._show_gpu_name,
+        tk.Checkbutton(tf, text="显示 GPU 型号/显存", variable=self._show_gpu_name,
                        bg=B, fg=F, selectcolor=B,
                        activebackground=B, activeforeground=F,
                        font=("Microsoft YaHei UI", 9)).pack(side=tk.LEFT)
@@ -302,12 +302,12 @@ class SettingsWindow:
         curr = self.config.get(ck, "#888888")
         self._color_vars[ck] = curr
 
-        btn = tk.Button(row, text="  ", bg=curr, activebackground=curr,
-                        relief=tk.RAISED, bd=1, width=3, height=1,
-                        font=("", 1), cursor="hand2",
-                        command=lambda k=ck: self._pick_color(k))
-        btn.pack(side=tk.LEFT, padx=(0, 8))
-        self._color_vars[f"__btn_{ck}"] = btn
+        swatch = tk.Canvas(row, width=22, height=22, bg=curr,
+                           highlightthickness=1, highlightbackground="#555577",
+                           cursor="hand2")
+        swatch.pack(side=tk.LEFT, padx=(0, 8))
+        swatch.bind("<Button-1>", lambda e, k=ck: self._pick_color(k))
+        self._color_vars[f"__btn_{ck}"] = swatch
 
         label_text = COLOR_LABELS_CN.get(ck, ck)
         tk.Label(row, text=label_text, bg=B, fg=F,
@@ -323,9 +323,9 @@ class SettingsWindow:
         if result and result[1]:
             new_color = result[1]
             self._color_vars[ck] = new_color
-            btn = self._color_vars.get(f"__btn_{ck}")
-            if btn:
-                btn.configure(bg=new_color, activebackground=new_color)
+            swatch = self._color_vars.get(f"__btn_{ck}")
+            if swatch:
+                swatch.configure(bg=new_color)
 
     def _gather_config(self):
         cfg = {
@@ -349,7 +349,7 @@ class SettingsWindow:
         tk.Button(bf, text="取消", width=8, bg="#333355", fg="#e0e0e0",
                   activebackground="#444466",
                   font=("Microsoft YaHei UI", 9),
-                  command=self.win.destroy).pack(side=tk.RIGHT, padx=(6, 0))
+                  command=self._on_close).pack(side=tk.RIGHT, padx=(6, 0))
         tk.Button(bf, text="保存", width=8, bg="#4444ff", fg="#ffffff",
                   activebackground="#6666ff",
                   font=("Microsoft YaHei UI", 9),
@@ -359,12 +359,28 @@ class SettingsWindow:
                   font=("Microsoft YaHei UI", 9),
                   command=self._on_apply).pack(side=tk.RIGHT, padx=6)
 
+    def _config_changed(self):
+        return self._gather_config() != self.config
+
+    def _on_close(self):
+        if self._config_changed():
+            from tkinter import messagebox
+            ans = messagebox.askyesnocancel("保存设置", "设置已修改，是否保存？")
+            if ans is None:
+                return
+            if ans:
+                self._on_save()
+                return
+        self.win.destroy()
+
     def _on_apply(self):
-        self.on_save(self._gather_config())
+        self.config = self._gather_config()
+        self.on_save(self.config)
 
     def _on_save(self):
         cfg = self._gather_config()
         _save_config(cfg)
+        self.config = cfg
         self.on_save(cfg)
         self.win.destroy()
 
@@ -527,15 +543,15 @@ class SystemMonitorApp:
         emit("cpu", "label", "CPU", self._c("color_cpu_label"))
         emit("cpu", "pct", _fmt_pct(cpu_pct), self._c("color_cpu_pct"))
         emit("cpu", "freq", _fmt_freq(freq_str), self._c("color_cpu_freq"))
-        emit("cpu", "cores", _fmt_cores(), self._c("color_cpu_cores"))
         if show_cpu_name:
+            emit("cpu", "cores", _fmt_cores(), self._c("color_cpu_cores"))
             emit("cpu", "name", _fmt_name(self._cpu_name), self._c("color_cpu_name"))
 
         x_positions[0] = 3
         emit("gpu", "label", "GPU", self._c("color_gpu_label"))
         emit("gpu", "pct", _fmt_pct(self._gpu_usage), self._c("color_gpu_pct"))
-        emit("gpu", "vram", _fmt_vram(), self._c("color_gpu_vram"))
         if show_gpu_name:
+            emit("gpu", "vram", _fmt_vram(), self._c("color_gpu_vram"))
             emit("gpu", "name", _fmt_name(self._gpu_name), self._c("color_gpu_name"))
 
         x_positions[0] = 3
