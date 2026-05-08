@@ -122,7 +122,8 @@ def get_gpu_usage():
             ["nvidia-smi",
              "--query-gpu=utilization.gpu,memory.used",
              "--format=csv,noheader,nounits"],
-            capture_output=True, text=True, timeout=3
+            capture_output=True, text=True, timeout=3,
+            creationflags=subprocess.CREATE_NO_WINDOW
         )
         if result.returncode == 0 and result.stdout.strip():
             parts = result.stdout.strip().split(",")

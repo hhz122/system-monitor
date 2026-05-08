@@ -25,54 +25,65 @@ CONFIG_PATH = os.path.join(BASE_DIR, "config.json")
 ICON_PATH = os.path.join(BASE_DIR, "icon.ico")
 
 FONT_PRESETS = [
-    ("Consolas", "Consolas"),
-    ("Cascadia Code", "Cascadia Code"),
-    ("JetBrains Mono", "JetBrains Mono"),
-    ("Fira Code", "Fira Code"),
+    ("Consolas", "Consolas"), ("Cascadia Code", "Cascadia Code"),
+    ("JetBrains Mono", "JetBrains Mono"), ("Fira Code", "Fira Code"),
     ("Source Code Pro", "Source Code Pro"),
     ("Microsoft YaHei", "Microsoft YaHei"),
     ("Microsoft YaHei UI", "Microsoft YaHei UI"),
-    ("SimHei (黑体)", "SimHei"),
-    ("DengXian (等线)", "DengXian"),
-    ("FangSong (仿宋)", "FangSong"),
-    ("KaiTi (楷体)", "KaiTi"),
-    ("Segoe UI", "Segoe UI"),
-    ("Arial", "Arial"),
+    ("SimHei (黑体)", "SimHei"), ("DengXian (等线)", "DengXian"),
+    ("FangSong (仿宋)", "FangSong"), ("KaiTi (楷体)", "KaiTi"),
+    ("Segoe UI", "Segoe UI"), ("Arial", "Arial"),
     ("Courier New", "Courier New"),
-]
-
-COLOR_PRESETS = [
-    ("亮绿", "#44ff44"),
-    ("青绿", "#00ffcc"),
-    ("天蓝", "#44aaff"),
-    ("纯白", "#ffffff"),
-    ("亮黄", "#ffcc00"),
-    ("橙色", "#ff8822"),
-    ("品红", "#ff44ff"),
-    ("亮红", "#ff4444"),
-    ("浅灰", "#cccccc"),
-    ("自定义...", "__custom__"),
 ]
 
 OUTLINE_PRESETS = [
     ("无描边", 0, "#000000"),
-    ("黑色 1px", 1, "#000000"),
-    ("黑色 2px", 2, "#000000"),
-    ("黑色 3px", 3, "#000000"),
-    ("黑色 4px", 4, "#000000"),
-    ("深灰 1px", 1, "#111111"),
-    ("深灰 2px", 2, "#111111"),
-    ("自定义颜色...", 0, "__custom__"),
+    ("黑色 1px", 1, "#000000"), ("黑色 2px", 2, "#000000"),
+    ("黑色 3px", 3, "#000000"), ("黑色 4px", 4, "#000000"),
+    ("深灰 1px", 1, "#111111"), ("深灰 2px", 2, "#111111"),
+    ("描边颜色...", 0, "__custom__"),
 ]
 
+ROW_KEYS = ["cpu", "gpu", "ram", "fps"]
+
+COLOR_KEYS = {
+    "cpu":    ["color_cpu_label", "color_cpu_pct", "color_cpu_freq",
+               "color_cpu_cores", "color_cpu_name"],
+    "gpu":    ["color_gpu_label", "color_gpu_pct", "color_gpu_vram",
+               "color_gpu_name"],
+    "ram":    ["color_ram_label", "color_ram_pct", "color_ram_used"],
+    "fps":    ["color_fps_label", "color_fps_value"],
+}
+
+COLOR_LABELS_CN = {
+    "color_cpu_label": "CPU ─ 标签",
+    "color_cpu_pct":   "CPU ─ 占用%",
+    "color_cpu_freq":  "CPU ─ 频率",
+    "color_cpu_cores": "CPU ─ 核心数",
+    "color_cpu_name":  "CPU ─ 型号",
+    "color_gpu_label": "GPU ─ 标签",
+    "color_gpu_pct":   "GPU ─ 占用%",
+    "color_gpu_vram":  "GPU ─ 显存",
+    "color_gpu_name":  "GPU ─ 型号",
+    "color_ram_label": "RAM ─ 标签",
+    "color_ram_pct":   "RAM ─ 占用%",
+    "color_ram_used":  "RAM ─ 用量",
+    "color_fps_label": "FPS ─ 标签",
+    "color_fps_value": "FPS ─ 数值",
+}
+
 DEFAULT_CONFIG = {
-    "font_family": "Consolas",
-    "font_size": 12,
-    "font_bold": True,
-    "color": "#44ff44",
-    "outline_enabled": True,
-    "outline_size": 1,
-    "outline_color": "#000000",
+    "font_family": "Consolas", "font_size": 12, "font_bold": True,
+    "outline_enabled": True, "outline_size": 1, "outline_color": "#000000",
+    "show_cpu_name": True, "show_gpu_name": True,
+    "color_cpu_label": "#888888", "color_cpu_pct": "#44ff44",
+    "color_cpu_freq": "#aaaaaa", "color_cpu_cores": "#aaaaaa",
+    "color_cpu_name": "#cccccc",
+    "color_gpu_label": "#888888", "color_gpu_pct": "#44ff44",
+    "color_gpu_vram": "#aaaaaa", "color_gpu_name": "#cccccc",
+    "color_ram_label": "#888888", "color_ram_pct": "#44ff44",
+    "color_ram_used": "#aaaaaa",
+    "color_fps_label": "#888888", "color_fps_value": "#44ff44",
 }
 
 
@@ -120,128 +131,122 @@ class SettingsWindow:
     def __init__(self, parent, config, on_save):
         self.config = dict(config)
         self.on_save = on_save
+        self._color_vars = {}
 
         self.win = tk.Toplevel(parent)
         self.win.title("显示设置 — System Monitor")
-        self.win.geometry("360x480")
+        self.win.geometry("480x640")
         self.win.resizable(False, False)
         self.win.configure(bg="#1e1e2e")
         self.win.attributes("-topmost", True)
         self.win.grab_set()
         self.win.protocol("WM_DELETE_WINDOW", self.win.destroy)
-
         try:
             self.win.iconbitmap(ICON_PATH)
         except Exception:
             pass
 
         self._build()
-        self._center_on_parent(parent)
+        self._center_on_screen()
 
-    def _center_on_parent(self, parent):
+    def _center_on_screen(self):
         self.win.update_idletasks()
-        pw = parent.winfo_screenwidth()
-        ph = parent.winfo_screenheight()
+        pw = self.win.winfo_screenwidth()
+        ph = self.win.winfo_screenheight()
         ww, wh = self.win.winfo_width(), self.win.winfo_height()
-        x = (pw - ww) // 2
-        y = (ph - wh) // 2
-        self.win.geometry(f"+{max(0,x)}+{max(0,y)}")
+        self.win.geometry(f"+{(pw-ww)//2}+{(ph-wh)//2}")
 
     def _build(self):
-        pad = {"padx": 12, "pady": 4}
-        bg_c = "#1e1e2e"
-        fg_c = "#e0e0e0"
+        B = "#1e1e2e"
+        F = "#e0e0e0"
 
-        header = tk.Label(self.win, text="显示设置",
-                          bg=bg_c, fg=fg_c,
-                          font=("Microsoft YaHei UI", 13, "bold"))
-        header.pack(pady=(12, 8))
+        tk.Label(self.win, text="显示设置", bg=B, fg=F,
+                 font=("Microsoft YaHei UI", 14, "bold")).pack(pady=(12, 4))
 
-        self._build_font_section(pad, bg_c, fg_c)
-        self._build_color_section(pad, bg_c, fg_c)
-        self._build_outline_section(pad, bg_c, fg_c)
-        self._build_preview(pad, bg_c)
-        self._build_buttons(pad, bg_c)
+        canvas = tk.Canvas(self.win, bg=B, highlightthickness=0, bd=0)
+        scrollbar = ttk.Scrollbar(self.win, orient=tk.VERTICAL, command=canvas.yview)
+        self._scroll_frame = tk.Frame(canvas, bg=B)
+        self._scroll_frame.bind("<Configure>",
+            lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.create_window((0, 0), window=self._scroll_frame, anchor=tk.NW)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(12, 0), pady=(0, 12))
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y, padx=(0, 12), pady=(0, 12))
 
-    def _section_label(self, text, bg_c, fg_c):
-        tk.Label(self.win, text=text, bg=bg_c, fg="#8888cc",
+        inner = self._scroll_frame
+
+        self._build_font_section(inner, B, F)
+        self._build_toggle_section(inner, B, F)
+        self._build_outline_section(inner, B, F)
+        self._build_color_section(inner, B, F)
+        self._build_buttons(inner, B)
+
+        self.win.bind("<MouseWheel>",
+            lambda e: canvas.yview_scroll(int(-1 * (e.delta / 120)), "units"))
+
+    def _sl(self, text, parent, B):
+        tk.Label(parent, text=text, bg=B, fg="#8888cc",
                  font=("Microsoft YaHei UI", 9, "bold")).pack(
-            anchor=tk.W, padx=12, pady=(10, 2))
+            anchor=tk.W, pady=(12, 2))
 
-    def _build_font_section(self, pad, bg_c, fg_c):
-        self._section_label("字体", bg_c, fg_c)
-
-        font_names = [f[0] for f in FONT_PRESETS]
-        self._font_var = tk.StringVar(value=self._find_font_name())
-        fm = ttk.Combobox(self.win, textvariable=self._font_var,
-                          values=font_names, state="readonly",
+    def _build_font_section(self, parent, B, F):
+        self._sl("字体", parent, B)
+        fm = ttk.Combobox(parent,
+                          values=[f[0] for f in FONT_PRESETS],
+                          state="readonly",
                           font=("Microsoft YaHei UI", 9))
-        fm.pack(fill=tk.X, **pad)
-        fm.bind("<<ComboboxSelected>>", lambda e: self._refresh_preview())
+        key = next((n for n, c in FONT_PRESETS
+                     if c == self.config.get("font_family", "Consolas")),
+                   FONT_PRESETS[0][0])
+        fm.set(key)
+        fm.pack(fill=tk.X, padx=0, pady=2)
+        fm.bind("<<ComboboxSelected>>",
+                lambda e: setattr(self, '_font_val',
+                                  next(c for n, c in FONT_PRESETS
+                                       if n == fm.get())))
+        self._font_val = next(c for n, c in FONT_PRESETS if n == key)
 
-        sf = tk.Frame(self.win, bg=bg_c)
-        sf.pack(fill=tk.X, **pad)
-        tk.Label(sf, text="大小:", bg=bg_c, fg=fg_c,
+        sf = tk.Frame(parent, bg=B)
+        sf.pack(fill=tk.X, pady=2)
+        tk.Label(sf, text="大小:", bg=B, fg=F,
                  font=("Microsoft YaHei UI", 9)).pack(side=tk.LEFT)
         self._size_var = tk.IntVar(value=self.config.get("font_size", 12))
         tk.Scale(sf, from_=10, to=24, orient=tk.HORIZONTAL,
-                 variable=self._size_var, bg=bg_c, fg=fg_c,
-                 highlightbackground=bg_c, troughcolor="#333355",
-                 length=180, command=lambda v: self._refresh_preview()
-                 ).pack(side=tk.LEFT, padx=8)
+                 variable=self._size_var, bg=B, fg=F,
+                 highlightbackground=B, troughcolor="#333355",
+                 length=280).pack(side=tk.LEFT, padx=8)
         self._bold_var = tk.BooleanVar(value=self.config.get("font_bold", True))
         tk.Checkbutton(sf, text="粗体", variable=self._bold_var,
-                       bg=bg_c, fg=fg_c, selectcolor=bg_c,
-                       activebackground=bg_c, activeforeground=fg_c,
-                       font=("Microsoft YaHei UI", 9),
-                       command=self._refresh_preview).pack(side=tk.LEFT, padx=4)
+                       bg=B, fg=F, selectcolor=B,
+                       activebackground=B, activeforeground=F,
+                       font=("Microsoft YaHei UI", 9)).pack(side=tk.LEFT)
 
-    def _find_font_name(self):
-        target = self.config.get("font_family", "Consolas")
-        for name, code in FONT_PRESETS:
-            if code == target:
-                return name
-        return FONT_PRESETS[0][0]
+    def _build_toggle_section(self, parent, B, F):
+        self._sl("显示选项", parent, B)
+        tf = tk.Frame(parent, bg=B)
+        tf.pack(fill=tk.X, pady=2)
+        self._show_cpu_name = tk.BooleanVar(
+            value=self.config.get("show_cpu_name", True))
+        tk.Checkbutton(tf, text="显示 CPU 型号", variable=self._show_cpu_name,
+                       bg=B, fg=F, selectcolor=B,
+                       activebackground=B, activeforeground=F,
+                       font=("Microsoft YaHei UI", 9)).pack(side=tk.LEFT, padx=(0, 16))
+        self._show_gpu_name = tk.BooleanVar(
+            value=self.config.get("show_gpu_name", True))
+        tk.Checkbutton(tf, text="显示 GPU 型号", variable=self._show_gpu_name,
+                       bg=B, fg=F, selectcolor=B,
+                       activebackground=B, activeforeground=F,
+                       font=("Microsoft YaHei UI", 9)).pack(side=tk.LEFT)
 
-    def _build_color_section(self, pad, bg_c, fg_c):
-        self._section_label("文字颜色", bg_c, fg_c)
-        self._color_var = tk.StringVar(value=self._find_color_name())
-        self._color_menu = ttk.Combobox(
-            self.win, textvariable=self._color_var,
-            values=[c[0] for c in COLOR_PRESETS], state="readonly",
-            font=("Microsoft YaHei UI", 9))
-        self._color_menu.pack(fill=tk.X, **pad)
-        self._color_menu.bind("<<ComboboxSelected>>", self._on_color_select)
-        self._custom_color = self.config.get("color", "#44ff44")
-
-    def _find_color_name(self):
-        target = self.config.get("color", "#44ff44")
-        for name, code in COLOR_PRESETS:
-            if code == target:
-                return name
-        return "自定义..."
-
-    def _on_color_select(self, event):
-        for n, code in COLOR_PRESETS:
-            if n == self._color_var.get():
-                if code == "__custom__":
-                    c = colorchooser.askcolor(color=self._custom_color, title="选择文字颜色")
-                    if c and c[1]:
-                        self._custom_color = c[1]
-                else:
-                    self._custom_color = code
-                break
-        self._refresh_preview()
-
-    def _build_outline_section(self, pad, bg_c, fg_c):
-        self._section_label("文字描边", bg_c, fg_c)
-        self._outline_var = tk.StringVar(value=self._find_outline_name())
-        self._outline_menu = ttk.Combobox(
-            self.win, textvariable=self._outline_var,
-            values=[o[0] for o in OUTLINE_PRESETS], state="readonly",
-            font=("Microsoft YaHei UI", 9))
-        self._outline_menu.pack(fill=tk.X, **pad)
-        self._outline_menu.bind("<<ComboboxSelected>>", self._on_outline_select)
+    def _build_outline_section(self, parent, B, F):
+        self._sl("文字描边", parent, B)
+        sv = self._find_outline_name()
+        self._outline_var = tk.StringVar(value=sv)
+        ttk.Combobox(parent, textvariable=self._outline_var,
+                     values=[o[0] for o in OUTLINE_PRESETS],
+                     state="readonly",
+                     font=("Microsoft YaHei UI", 9)).pack(fill=tk.X, pady=2)
+        self._outline_var.trace_add("write", self._on_outline_change)
         self._outline_enabled = self.config.get("outline_enabled", True)
         self._outline_size = self.config.get("outline_size", 1)
         self._outline_color_val = self.config.get("outline_color", "#000000")
@@ -249,18 +254,18 @@ class SettingsWindow:
     def _find_outline_name(self):
         if not self.config.get("outline_enabled", True):
             return "无描边"
-        sz = self.config.get("outline_size", 1)
-        cl = self.config.get("outline_color", "#000000")
         for name, s, c in OUTLINE_PRESETS:
-            if s == sz and c.upper() == cl.upper():
+            if s == self.config.get("outline_size", 1) and \
+               c.upper() == self.config.get("outline_color", "#000000").upper():
                 return name
-        return "自定义颜色..."
+        return "描边颜色..."
 
-    def _on_outline_select(self, event):
+    def _on_outline_change(self, *args):
         for n, sz, cl in OUTLINE_PRESETS:
             if n == self._outline_var.get():
                 if cl == "__custom__":
-                    c = colorchooser.askcolor(color=self._outline_color_val, title="选择描边颜色")
+                    c = colorchooser.askcolor(color=self._outline_color_val,
+                                              title="选择描边颜色")
                     if c and c[1]:
                         self._outline_color_val = c[1]
                         self._outline_enabled = True
@@ -268,67 +273,90 @@ class SettingsWindow:
                 elif sz == 0:
                     self._outline_enabled = False
                     self._outline_size = 0
-                    self._outline_color_val = cl
                 else:
                     self._outline_enabled = True
                     self._outline_size = sz
                     self._outline_color_val = cl
                 break
-        self._refresh_preview()
 
-    def _build_preview(self, pad, bg_c):
-        self._section_label("预览", bg_c, "#8888cc")
-        self._preview_canvas = tk.Canvas(
-            self.win, bg="#111122", height=50,
-            highlightthickness=1, highlightbackground="#333355")
-        self._preview_canvas.pack(fill=tk.X, padx=12, pady=4)
-        self._refresh_preview()
+    def _build_color_section(self, parent, B, F):
+        self._sl("词条颜色", parent, B)
+        hint = tk.Label(parent,
+            text="点击色块 → RGB 取色盘，修改立即生效",
+            bg=B, fg="#666688",
+            font=("Microsoft YaHei UI", 8))
+        hint.pack(anchor=tk.W, pady=(0, 4))
 
-    def _refresh_preview(self):
-        self._preview_canvas.delete("all")
-        key = self._font_var.get()
-        font_code = next((c for n, c in FONT_PRESETS if n == key), "Consolas")
-        bold = "bold" if self._bold_var.get() else "normal"
-        font = (font_code, self._size_var.get(), bold)
-        text = "CPU  45%  2.3GHz  14C20T  i7-12700H"
+        all_keys = []
+        for row in ROW_KEYS:
+            all_keys.extend(COLOR_KEYS[row])
 
-        if self._outline_enabled and self._outline_size > 0:
-            s = self._outline_size
-            for dx in range(-s, s + 1):
-                for dy in range(-s, s + 1):
-                    if dx == 0 and dy == 0:
-                        continue
-                    self._preview_canvas.create_text(
-                        6 + dx, 25 + dy, text=text,
-                        fill=self._outline_color_val, anchor=tk.W, font=font)
+        for ck in all_keys:
+            self._add_color_picker(parent, B, F, ck)
 
-        self._preview_canvas.create_text(
-            6, 25, text=text, fill=self._custom_color, anchor=tk.W, font=font)
+    def _add_color_picker(self, parent, B, F, ck):
+        row = tk.Frame(parent, bg=B, height=28)
+        row.pack(fill=tk.X, pady=1)
+        row.pack_propagate(False)
+
+        curr = self.config.get(ck, "#888888")
+        self._color_vars[ck] = curr
+
+        btn = tk.Button(row, text="  ", bg=curr, activebackground=curr,
+                        relief=tk.RAISED, bd=1, width=3, height=1,
+                        font=("", 1), cursor="hand2",
+                        command=lambda k=ck: self._pick_color(k))
+        btn.pack(side=tk.LEFT, padx=(0, 8))
+        self._color_vars[f"__btn_{ck}"] = btn
+
+        label_text = COLOR_LABELS_CN.get(ck, ck)
+        tk.Label(row, text=label_text, bg=B, fg=F,
+                 font=("Microsoft YaHei UI", 9),
+                 anchor=tk.W).pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+        tk.Label(row, text=curr, bg=B, fg="#666688",
+                 font=("Consolas", 8)).pack(side=tk.RIGHT)
+
+    def _pick_color(self, ck):
+        old = self._color_vars.get(ck, "#888888")
+        result = colorchooser.askcolor(color=old, title=f"选择颜色 ─ {COLOR_LABELS_CN.get(ck, ck)}")
+        if result and result[1]:
+            new_color = result[1]
+            self._color_vars[ck] = new_color
+            btn = self._color_vars.get(f"__btn_{ck}")
+            if btn:
+                btn.configure(bg=new_color, activebackground=new_color)
 
     def _gather_config(self):
-        key = self._font_var.get()
-        font_code = next((c for n, c in FONT_PRESETS if n == key), "Consolas")
-        return {
-            "font_family": font_code,
+        cfg = {
+            "font_family": self._font_val,
             "font_size": self._size_var.get(),
             "font_bold": self._bold_var.get(),
-            "color": self._custom_color,
             "outline_enabled": self._outline_enabled,
             "outline_size": self._outline_size,
             "outline_color": self._outline_color_val,
+            "show_cpu_name": self._show_cpu_name.get(),
+            "show_gpu_name": self._show_gpu_name.get(),
         }
+        for ck in COLOR_KEYS["cpu"] + COLOR_KEYS["gpu"] + \
+                   COLOR_KEYS["ram"] + COLOR_KEYS["fps"]:
+            cfg[ck] = self._color_vars.get(ck, DEFAULT_CONFIG.get(ck, "#888888"))
+        return cfg
 
-    def _build_buttons(self, pad, bg_c):
-        bf = tk.Frame(self.win, bg=bg_c)
-        bf.pack(fill=tk.X, padx=12, pady=(12, 12))
+    def _build_buttons(self, parent, B):
+        bf = tk.Frame(parent, bg=B)
+        bf.pack(fill=tk.X, pady=(14, 4))
         tk.Button(bf, text="取消", width=8, bg="#333355", fg="#e0e0e0",
-                  activebackground="#444466", font=("Microsoft YaHei UI", 9),
+                  activebackground="#444466",
+                  font=("Microsoft YaHei UI", 9),
                   command=self.win.destroy).pack(side=tk.RIGHT, padx=(6, 0))
         tk.Button(bf, text="保存", width=8, bg="#4444ff", fg="#ffffff",
-                  activebackground="#6666ff", font=("Microsoft YaHei UI", 9),
+                  activebackground="#6666ff",
+                  font=("Microsoft YaHei UI", 9),
                   command=self._on_save).pack(side=tk.RIGHT)
         tk.Button(bf, text="应用", width=8, bg="#4444cc", fg="#ffffff",
-                  activebackground="#6666ee", font=("Microsoft YaHei UI", 9),
+                  activebackground="#6666ee",
+                  font=("Microsoft YaHei UI", 9),
                   command=self._on_apply).pack(side=tk.RIGHT, padx=6)
 
     def _on_apply(self):
@@ -347,7 +375,6 @@ class SystemMonitorApp:
         self.config = _load_config()
 
         self.root.title("System Monitor")
-        self.root.geometry("560x100")
         self.root.resizable(False, False)
         self.root.attributes("-transparentcolor", TK_KEY)
         self.root.attributes("-topmost", True)
@@ -367,7 +394,7 @@ class SystemMonitorApp:
         self.tick = 0
         self._gpu_usage = 0
         self._gpu_vram_used = 0
-        self._text_ids = {}
+        self._pieces = {}
         self._settings_win = None
         self._tray = None
         self._tray_stop = threading.Event()
@@ -377,13 +404,18 @@ class SystemMonitorApp:
         self._update()
         self._bind_events()
         self._start_tray()
-
         start_fps_monitor()
 
-    def _make_font(self):
-        bold = "bold" if self.config.get("font_bold", True) else "normal"
+    def _font(self):
+        b = "bold" if self.config.get("font_bold", True) else "normal"
         return (self.config.get("font_family", "Consolas"),
-                self.config.get("font_size", 12), bold)
+                self.config.get("font_size", 12), b)
+
+    def _cfg_color(self, key, fallback="#888888"):
+        return self.config.get(key, fallback)
+
+    def _get_piece_color(self, ck):
+        return self._cfg_color(ck, "#888888")
 
     def _build_ui(self):
         if hasattr(self, "canvas"):
@@ -393,34 +425,143 @@ class SystemMonitorApp:
                                 highlightthickness=0, bd=0)
         self.canvas.pack(fill=tk.BOTH, expand=True)
 
-        font = self._make_font()
+        font = self._font()
         out_enabled = self.config.get("outline_enabled", True)
         out_size = self.config.get("outline_size", 1)
         out_color = self.config.get("outline_color", "#000000")
 
         y_start = 6
         row_h = font[1] + 10
-        rows = ["cpu", "gpu", "ram", "fps"]
-        self._outline_ids = {}
-        self._text_ids = {}
+        self._pieces = {}
+        self._piece_order = {row: [] for row in ROW_KEYS}
+        self._row_y = {row: y_start + i * row_h
+                       for i, row in enumerate(ROW_KEYS)}
 
-        for i, key in enumerate(rows):
-            y = y_start + i * row_h
-            oids = []
-            if out_enabled and out_size > 0:
-                s = out_size
-                for dx in range(-s, s + 1):
-                    for dy in range(-s, s + 1):
-                        if dx == 0 and dy == 0:
-                            continue
-                        tid = self.canvas.create_text(
-                            4 + dx, y + dy, text="",
-                            fill=out_color, anchor=tk.W, font=font)
-                        oids.append(tid)
-            self._outline_ids[key] = oids
-            mid = self.canvas.create_text(3, y, text="",
-                                          fill="#c9d1d9", anchor=tk.W, font=font)
-            self._text_ids[key] = mid
+        self._root_w = 0
+
+        for row in ROW_KEYS:
+            y = self._row_y[row]
+            self._pieces[row] = {}
+
+        self.root.geometry("560x100")
+
+    def _add_piece(self, row, slot, text, color, font, out_enabled, out_size, out_color, x_pos):
+        y = self._row_y[row]
+        ids = []
+        if out_enabled and out_size > 0:
+            s = out_size
+            for dx in range(-s, s + 1):
+                for dy in range(-s, s + 1):
+                    if dx == 0 and dy == 0:
+                        continue
+                    tid = self.canvas.create_text(
+                        x_pos + dx, y + dy, text=text,
+                        fill=out_color, anchor=tk.W, font=font)
+                    ids.append(tid)
+        mid = self.canvas.create_text(
+            x_pos, y, text=text, fill=color, anchor=tk.W, font=font)
+        self._pieces[row][slot] = (ids, mid)
+        self._piece_order[row].append(slot)
+
+    def _c(self, key):
+        return self._get_piece_color(key)
+
+    def _render_all(self):
+        for row in ROW_KEYS:
+            for slot in list(self._pieces.get(row, {}).keys()):
+                oids, mid = self._pieces[row][slot]
+                for oid in oids:
+                    self.canvas.delete(oid)
+                self.canvas.delete(mid)
+
+        font = self._font()
+        out_enabled = self.config.get("outline_enabled", True)
+        out_size = self.config.get("outline_size", 1)
+        out_color = self.config.get("outline_color", "#000000")
+
+        self._pieces = {row: {} for row in ROW_KEYS}
+        self._piece_order = {row: [] for row in ROW_KEYS}
+
+        cpu_pct = get_cpu_percent()
+        cpu_freq, _ = get_cpu_freq()
+        freq_str = f"{cpu_freq/1000:.1f}GHz" if cpu_freq > 0 else "--"
+
+        mem = get_memory_info()
+
+        if self.tick % 3 == 0:
+            self._gpu_usage, self._gpu_vram_used = get_gpu_usage()
+
+        fps_val = get_fps()
+
+        show_cpu_name = self.config.get("show_cpu_name", True)
+        show_gpu_name = self.config.get("show_gpu_name", True)
+
+        x_positions = [3]
+
+        def emit(row, slot, text, color):
+            x = x_positions[0]
+            self._add_piece(row, slot, text, color, font,
+                            out_enabled, out_size, out_color, x)
+            x_positions[0] = x + self._measure_text(text, font)
+
+        def _fmt_pct(v):
+            return f"{v:>4.0f}%"
+
+        def _fmt_freq(s):
+            return f"  {s:>5s}  "
+
+        def _fmt_cores():
+            return f"  {self._cpu_cores:>7s}  "
+
+        def _fmt_name(name):
+            return f"  {name}"
+
+        def _fmt_vram():
+            if self._gpu_vram_total > 0:
+                return f"  {self._gpu_vram_used}/{self._gpu_vram_total}MB  "
+            return "  --  "
+
+        def _fmt_ram():
+            return f"  {mem['used_gb']:.1f}/{mem['total_gb']:.1f}GB"
+
+        emit("cpu", "label", "CPU", self._c("color_cpu_label"))
+        emit("cpu", "pct", _fmt_pct(cpu_pct), self._c("color_cpu_pct"))
+        emit("cpu", "freq", _fmt_freq(freq_str), self._c("color_cpu_freq"))
+        emit("cpu", "cores", _fmt_cores(), self._c("color_cpu_cores"))
+        if show_cpu_name:
+            emit("cpu", "name", _fmt_name(self._cpu_name), self._c("color_cpu_name"))
+
+        x_positions[0] = 3
+        emit("gpu", "label", "GPU", self._c("color_gpu_label"))
+        emit("gpu", "pct", _fmt_pct(self._gpu_usage), self._c("color_gpu_pct"))
+        emit("gpu", "vram", _fmt_vram(), self._c("color_gpu_vram"))
+        if show_gpu_name:
+            emit("gpu", "name", _fmt_name(self._gpu_name), self._c("color_gpu_name"))
+
+        x_positions[0] = 3
+        emit("ram", "label", "RAM", self._c("color_ram_label"))
+        emit("ram", "pct", _fmt_pct(mem["percent"]), self._c("color_ram_pct"))
+        emit("ram", "used", _fmt_ram(), self._c("color_ram_used"))
+
+        x_positions[0] = 3
+        emit("fps", "label", "FPS", self._c("color_fps_label"))
+        if fps_val > 0:
+            emit("fps", "value", f"  {fps_val:>4d}", self._c("color_fps_value"))
+        else:
+            emit("fps", "value", "   --", self._c("color_fps_value"))
+
+        w = max(x_positions[0] + 10, 260)
+        h = len(ROW_KEYS) * (font[1] + 10) + 6
+        self.root.geometry(f"{w}x{h}")
+
+    def _measure_text(self, text, font):
+        try:
+            tid = self.canvas.create_text(0, 0, text=text, font=font, anchor=tk.W)
+            bbox = self.canvas.bbox(tid)
+            self.canvas.delete(tid)
+            return (bbox[2] - bbox[0]) if bbox else len(text) * font[1]
+        except Exception:
+            return len(text) * font[1] * 0.7
 
     def _load_static_info(self):
         self._cpu_name = self._shorten_cpu(get_cpu_name())
@@ -459,47 +600,8 @@ class SystemMonitorApp:
                 return short
         return name if len(name) <= 22 else name[:19] + "..."
 
-    def _color_pct(self, pct):
-        if pct > 80:
-            return "#ff4444"
-        elif pct > 50:
-            return "#ffaa00"
-        return self.config.get("color", "#44ff44")
-
-    def _set_text(self, key, text, color):
-        for oid in self._outline_ids.get(key, []):
-            self.canvas.itemconfig(oid, text=text)
-        self.canvas.itemconfig(self._text_ids[key], text=text, fill=color)
-
     def _update(self):
-        cpu_pct = get_cpu_percent()
-        cpu_freq, _ = get_cpu_freq()
-        freq_str = f"{cpu_freq/1000:.1f}GHz" if cpu_freq > 0 else "--"
-
-        self._set_text("cpu",
-                       f"CPU {cpu_pct:>4.0f}%  {freq_str:>5s}  {self._cpu_cores:>7s}  {self._cpu_name}",
-                       self._color_pct(cpu_pct))
-
-        mem = get_memory_info()
-        self._set_text("ram",
-                       f"RAM {mem['percent']:>4.0f}%  {mem['used_gb']:.1f}/{mem['total_gb']:.1f}GB",
-                       self._color_pct(mem["percent"]))
-
-        if self.tick % 3 == 0:
-            self._gpu_usage, self._gpu_vram_used = get_gpu_usage()
-
-        vram_str = f"{self._gpu_vram_used}/{self._gpu_vram_total}MB" if self._gpu_vram_total > 0 else "--"
-        self._set_text("gpu",
-                       f"GPU {self._gpu_usage:>4.0f}%  {vram_str:>14s}  {self._gpu_name}",
-                       self._color_pct(self._gpu_usage))
-
-        fps_val = get_fps()
-        if fps_val > 0:
-            self._set_text("fps", f"FPS {fps_val:>4d}",
-                           self._color_pct(min(fps_val / 1.44, 100)))
-        else:
-            self._set_text("fps", "FPS   --", "#888888")
-
+        self._render_all()
         self.tick += 1
         self.root.after(1000, self._update)
 
@@ -530,9 +632,6 @@ class SystemMonitorApp:
 
         import pystray
 
-        def on_show(icon, item):
-            self.root.after(0, self.root.deiconify)
-
         def on_settings(icon, item):
             self.root.after(0, self._open_settings)
 
@@ -550,13 +649,8 @@ class SystemMonitorApp:
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("退出", on_quit),
         )
-
         self._tray = pystray.Icon("sysmon", image, "System Monitor", menu)
-
-        def run_tray():
-            self._tray.run()
-
-        t = threading.Thread(target=run_tray, daemon=True)
+        t = threading.Thread(target=self._tray.run, daemon=True)
         t.start()
 
     def _toggle_click_through(self):
@@ -578,42 +672,6 @@ class SystemMonitorApp:
 
     def _on_settings_changed(self, new_config):
         self.config = new_config
-        self._rebuild_text()
-
-    def _rebuild_text(self):
-        for oids in self._outline_ids.values():
-            for oid in oids:
-                self.canvas.delete(oid)
-        for mid in self._text_ids.values():
-            self.canvas.delete(mid)
-
-        font = self._make_font()
-        out_enabled = self.config.get("outline_enabled", True)
-        out_size = self.config.get("outline_size", 1)
-        out_color = self.config.get("outline_color", "#000000")
-
-        y_start = 6
-        row_h = font[1] + 10
-        self._outline_ids = {}
-        self._text_ids = {}
-
-        for i, key in enumerate(["cpu", "gpu", "ram", "fps"]):
-            y = y_start + i * row_h
-            oids = []
-            if out_enabled and out_size > 0:
-                s = out_size
-                for dx in range(-s, s + 1):
-                    for dy in range(-s, s + 1):
-                        if dx == 0 and dy == 0:
-                            continue
-                        tid = self.canvas.create_text(
-                            4 + dx, y + dy, text="",
-                            fill=out_color, anchor=tk.W, font=font)
-                        oids.append(tid)
-            self._outline_ids[key] = oids
-            mid = self.canvas.create_text(3, y, text="",
-                                          fill="#c9d1d9", anchor=tk.W, font=font)
-            self._text_ids[key] = mid
 
     def _do_quit(self):
         stop_fps_monitor()
